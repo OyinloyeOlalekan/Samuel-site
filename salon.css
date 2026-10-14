@@ -1,0 +1,104 @@
+/* ===================== SALON =====================
+   A gallery-wall look: fixed side menu with numbered links, framed paintings one per screen, a big italic numeral,
+   a museum-label caption, and a contact sheet for the works. Its own fonts (Cormorant + Jost).
+   This file is added on top of style.css by build.py, so every colour theme works the same way. */
+:root{--serif:"Cormorant Garamond","Cormorant",Georgia,"Times New Roman",serif;--sans:"Jost","Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body{font-size:1.04rem;letter-spacing:.01em}
+h1,h2{font-weight:400;letter-spacing:-.01em}
+.link{border-bottom-width:1px;text-transform:uppercase;letter-spacing:.16em;font-size:.74rem;padding-bottom:5px}
+.btn,.buy{border-radius:0;letter-spacing:.14em;text-transform:uppercase;font-size:.78rem}
+.salon{--sw:clamp(270px,22vw,350px)}
+.salon .stop,.salon .sscrim{display:none}
+
+/* side menu */
+.side{position:fixed;left:0;top:0;bottom:0;width:var(--sw);z-index:60;display:flex;flex-direction:column;padding:40px 34px 30px;background:var(--bg2);border-right:1px solid var(--line);overflow-y:auto}
+.sbrand{display:grid;gap:18px;text-decoration:none;font:400 clamp(2.1rem,2.6vw,2.8rem)/.98 var(--serif);letter-spacing:-.02em}
+.sbrand .logo{width:48px;height:48px;border-radius:50%}
+.sbrand span{display:block;max-width:4.4em}
+.srole{margin:16px 0 0;color:var(--mut);font:italic 400 1.2rem/1.3 var(--serif)}
+.snav{display:flex;flex-direction:column;margin:clamp(28px,7vh,64px) 0 auto;border-top:1px solid var(--line)}
+.snav a{display:flex;align-items:baseline;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);text-decoration:none;font:400 .76rem/1.2 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--mut);transition:color .35s,padding-left .5s var(--ease)}
+.snav .nn{min-width:1.7em;font:italic 400 1rem/1 var(--serif);letter-spacing:0;text-transform:none;color:var(--ac)}
+.snav a:hover,.snav a[aria-current]{color:var(--fg);padding-left:10px}
+.sfoot{display:grid;gap:18px;padding-top:30px;font-size:.9rem;color:var(--mut)}
+.sfoot .link{justify-self:start;color:var(--fg);word-break:break-all;text-transform:none;letter-spacing:.02em;font-size:.92rem}
+.salon>main,.salon>.ftr{margin-left:var(--sw)}
+.salon main,.salon.home main{padding-top:clamp(36px,6vh,72px);min-width:0}
+
+/* home: one framed painting per screen, alternating sides */
+.figs{display:block}
+.fig{margin:0;position:relative;min-height:min(100svh,980px);display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:clamp(28px,5vw,90px);align-items:center;padding:clamp(40px,7vh,90px) var(--pad)}
+.fig:nth-child(even){grid-template-columns:minmax(0,4fr) minmax(0,7fr)}
+.fig:nth-child(even) .fa{order:2}
+.fa{display:grid;justify-items:center;width:100%;padding:clamp(14px,2vw,34px);background:var(--bg2);border:1px solid var(--line)}
+.fa .ph{width:min(100%,calc(76svh*var(--n,.8)));box-shadow:0 10px 30px -14px rgba(0,0,0,.45)}
+.fc{position:relative}
+.fn{display:block;margin:0 0 6px -.04em;font:italic 300 clamp(5rem,10vw,10rem)/.8 var(--serif);color:var(--ac);opacity:.4;letter-spacing:-.05em}
+.fc h2{font:italic 400 clamp(2rem,3vw,3.1rem)/1.05 var(--serif);margin-bottom:12px}
+.fm{color:var(--mut);margin:0 0 20px;font-size:.95rem}
+.say{padding-top:clamp(70px,10vw,150px)}
+.say .big{font-style:italic}
+.more-w .sh{padding-top:0}
+.sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(18px,2.4vw,36px);padding:0 var(--pad) clamp(70px,9vw,130px)}
+.sq{display:block;text-decoration:none}
+
+/* works: a contact sheet of matted prints, all the same size */
+.salon .wgrid{columns:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(20px,2.4vw,40px) clamp(16px,2vw,32px)}
+.salon .work,.salon .sq{margin-bottom:0}
+.salon .work .ph,.salon .sq .ph{aspect-ratio:4/5;background:var(--bg2);outline:1px solid var(--line);outline-offset:-1px}
+.salon .work .ph img,.salon .sq .ph img{inset:8%;width:84%;height:84%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.25))}
+.salon .work:hover .ph img,.salon .sq:hover .ph img{transform:scale(1.05)}
+.salon .cap{font-family:var(--serif);font-size:1.12rem}
+.salon .wk-top h1,.salon .cv h1,.salon .abt h1,.salon .enc h1{font:italic 300 clamp(3rem,6.6vw,6.4rem)/1 var(--serif)}
+.salon .news h2,.salon .sh h2{font-size:clamp(2.2rem,4.2vw,3.8rem)}
+.salon .chips button{font-size:.76rem;letter-spacing:.18em;text-transform:uppercase}
+.salon .abt .lead,.salon .enc .lead{font-style:italic}
+
+/* artist: words left, framed portrait right */
+.salon .ab{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.salon .port{order:2;padding:clamp(14px,2vw,30px);background:var(--bg2);border:1px solid var(--line)}
+
+/* menu button on small screens: three bars, square, different from the other layouts */
+.salon .mbtn{width:50px;height:50px;border-radius:0;gap:5px;justify-items:start;place-content:center;padding:0 13px}
+.salon .mbtn i{width:24px}
+.salon .mbtn i+i{width:16px;justify-self:start}
+.salon .mbtn i:nth-child(3){width:20px}
+.salon .mbtn:hover i+i,body.menu-open .salon .mbtn i+i{width:24px}
+body.menu-open .salon .mbtn i:first-child{transform:translateY(6.5px) rotate(45deg)}
+body.menu-open .salon .mbtn i:nth-child(2){opacity:0}
+body.menu-open .salon .mbtn i:nth-child(3){width:24px;transform:translateY(-6.5px) rotate(-45deg)}
+.salon .mbtn i:nth-child(2){transition:opacity .3s,width .4s var(--ease)}
+
+/* the temporary chooser sits bottom right here so it does not cover the side menu */
+@media (min-width:900px){.tp.tp-r{left:auto;right:16px}.tp.tp-r .tp-panel{left:auto;right:0}}
+
+@media (max-width:1180px){.salon .wgrid,.sgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:899px){
+  .salon{--sw:0px}
+  .salon .stop{position:fixed;inset:0 0 auto 0;z-index:80;display:flex;justify-content:space-between;align-items:center;padding:12px var(--pad);background:var(--bg);border-bottom:1px solid var(--line)}
+  .salon .sscrim{display:block;position:fixed;inset:0;z-index:65;background:rgba(0,0,0,.5);opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+  body.menu-open .sscrim{opacity:1;visibility:visible;transition:opacity .5s}
+  .side{width:min(86vw,360px);padding-top:96px;transform:translateX(-102%);transition:transform .6s var(--ease);z-index:70}
+  .side.open{transform:none}
+  .sbrand{display:none}
+  .srole{margin-top:0}
+  .snav{margin-top:26px}
+  .salon>main,.salon>.ftr{margin-left:0}
+  .salon main,.salon.home main{padding-top:84px}
+  .fig,.fig:nth-child(even){grid-template-columns:1fr;gap:18px;min-height:0;padding-top:18px;padding-bottom:36px}
+  .fig:nth-child(even) .fa{order:0}
+  .fa .ph{width:100%}
+  .fn{font-size:4.6rem}
+  .salon .ab{grid-template-columns:1fr}
+  .salon .port{order:0}
+}
+@media (max-width:640px){.salon .wgrid,.sgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}}
+
+/* one artwork on its own page */
+.salon .wp .lb-txt h1{font:italic 400 clamp(2.4rem,4.4vw,4.2rem)/1.02 var(--serif)}
+.salon .wp .lb-art{padding:clamp(14px,2vw,30px);background:var(--bg2);border:1px solid var(--line);display:grid;justify-items:center}
+.salon .wp .lb-art img{background:none;box-shadow:0 10px 30px -14px rgba(0,0,0,.45)}
+.salon .wc .ph{aspect-ratio:4/5;background:var(--bg2);outline:1px solid var(--line);outline-offset:-1px}
+.salon .wc .ph img{inset:8%;width:84%;height:84%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.25))}
+.salon .wc .cap{font-family:var(--serif);font-size:1.12rem}
+.salon .nf h1{font:italic 300 clamp(3rem,8vw,6rem)/1 var(--serif)}

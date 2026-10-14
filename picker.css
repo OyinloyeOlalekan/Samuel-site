@@ -1,0 +1,22 @@
+/* ===== TEMPORARY layout and colour chooser (delete this file, its <link> in build.py and the picker block in common.js once Samuel has chosen) ===== */
+.tp{position:fixed;left:16px;bottom:20px;z-index:120;font:400 13px/1.3 "Instrument Sans","Poppins","Helvetica Neue",Arial,sans-serif;color:#fff}
+body.lb-open .tp,body.menu-open .tp{opacity:0;pointer-events:none}
+.tp-btn{display:flex;align-items:center;gap:9px;height:42px;padding:0 16px 0 12px;border:0;border-radius:21px;background:#161616;color:#fff;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.28);font:inherit;font-weight:500;letter-spacing:.02em}
+.tp-btn i{width:18px;height:18px;border-radius:50%;background:conic-gradient(#e0562a,#f2b84b,#7d9a6a,#4f86c6,#0d1b2e,#e0562a)}
+.tp-panel{position:absolute;left:0;bottom:52px;width:min(300px,calc(100vw - 32px));max-height:calc(100vh - 110px);max-height:calc(100svh - 110px);overflow:auto;padding:14px;border-radius:14px;background:#161616;box-shadow:0 10px 36px rgba(0,0,0,.35);opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .35s ease,transform .35s ease,visibility 0s .35s}
+.tp.open .tp-panel{opacity:1;visibility:visible;transform:none;transition:opacity .35s ease,transform .35s ease}
+.tp-h{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#aaa}
+.tp-h+.tp-opt,.tp-lays+.tp-h{margin-top:0}
+.tp-lays{display:grid;gap:4px;margin:0 0 16px}
+.tp-lay{display:block;padding:9px 10px;border:1px solid transparent;border-radius:10px;color:#fff;text-decoration:none;transition:background-color .25s,border-color .25s}
+.tp-lay b{display:block;font-weight:500}
+.tp-lay small{display:block;margin-top:2px;font-size:11px;color:#9a9a9a}
+.tp-lay:hover{background:#262626}
+.tp-lay[aria-current="true"]{border-color:#fff}
+.tp-opt{display:flex;align-items:center;gap:12px;width:100%;padding:9px 10px;border:1px solid transparent;border-radius:10px;background:none;color:#fff;font:inherit;text-align:left;cursor:pointer;transition:background-color .25s,border-color .25s}
+.tp-opt:hover{background:#262626}
+.tp-opt[aria-pressed="true"]{border-color:#fff}
+.tp-sw{display:flex;flex:none;width:54px;height:24px;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.25)}
+.tp-sw b{flex:1}
+.tp :focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:640px){.tp{bottom:14px;left:12px}}

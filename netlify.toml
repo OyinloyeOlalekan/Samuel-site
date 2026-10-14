@@ -1,0 +1,6 @@
+[build]
+  command = "pip install pillow && CLEAN_URLS=1 python3 build.py"
+  publish = "dist"
+
+[build.environment]
+  PYTHON_VERSION = "3.12"
