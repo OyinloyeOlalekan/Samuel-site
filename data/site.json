@@ -1,0 +1,130 @@
+{
+  "site": {
+    "name": "Samuel Ume",
+    "wordmark": "SAMUEL UME",
+    "role": "Visual artist",
+    "nickname": "Artpostle Sam"
+  },
+  "hero": [
+    {
+      "img": "the-immigrant-2",
+      "pos": "50% 38%",
+      "alt": "The Immigrant 2, fire and acrylics on canvas, 2025"
+    },
+    {
+      "img": "hairitage-1",
+      "pos": "50% 18%",
+      "alt": "Hairitage 1, fire and acrylics on canvas, 2026"
+    },
+    {
+      "img": "the-immigrant-1",
+      "pos": "50% 38%",
+      "alt": "The Immigrant 1, fire and acrylics on canvas, 2025"
+    },
+    {
+      "img": "hairitage-2",
+      "pos": "50% 10%",
+      "alt": "Hairitage 2, fire and acrylics on canvas, 2026"
+    },
+    {
+      "img": "hadassah",
+      "pos": "50% 30%",
+      "alt": "Hadassah, fire and acrylics on canvas, 2025"
+    }
+  ],
+  "cv": {
+    "slides": [
+      {
+        "img": "commission-florida",
+        "alt": "Commissioned portrait being presented in its frame, Florida"
+      },
+      {
+        "img": "commission-miami",
+        "alt": "Collector holding his commissioned portrait, Miami"
+      },
+      {
+        "img": "commission-nigeria",
+        "alt": "Commissioned portrait being finished with fire, Nigeria"
+      }
+    ],
+    "sections": [
+      {
+        "h": "Education",
+        "rows": [
+          [
+            "",
+            "Bachelor's degree, Fisheries and Aquatic Resources Management"
+          ]
+        ]
+      },
+      {
+        "h": "Training",
+        "rows": [
+          [
+            "",
+            "Three years of intensive study under Alex Peter Idoko, pioneer of the pyrofusion technique, as apprentice and studio assistant"
+          ]
+        ]
+      },
+      {
+        "h": "Mediums",
+        "rows": [
+          [
+            "",
+            "Oil and acrylic, pastel, pencil, ballpoint pen, charcoal, and pyrography (fire art)"
+          ]
+        ]
+      },
+      {
+        "h": "Private collections",
+        "rows": [
+          [
+            "",
+            "United States"
+          ],
+          [
+            "",
+            "France"
+          ],
+          [
+            "",
+            "Germany"
+          ],
+          [
+            "",
+            "Bahamas"
+          ],
+          [
+            "",
+            "Nigeria"
+          ]
+        ]
+      },
+      {
+        "h": "Commissioned works",
+        "rows": [
+          [
+            "",
+            "Family portrait, Texas, USA"
+          ],
+          [
+            "",
+            "Portrait, Florida, USA"
+          ],
+          [
+            "",
+            "Portrait, Miami, Florida, USA"
+          ],
+          [
+            "",
+            "Portrait, Miami, USA"
+          ],
+          [
+            "",
+            "Portrait, Nigeria"
+          ]
+        ]
+      }
+    ]
+  }
+}

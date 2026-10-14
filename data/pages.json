@@ -1,0 +1,16 @@
+[
+  {
+    "title": "Commissions",
+    "slug": "commissions",
+    "menu": true,
+    "image": "",
+    "body": "Sample page for the demo. Edit or delete it in the admin.\n\n## How a commission works\n\n- Tell me what you have in mind through the [contact page](contact.html)\n- We agree the size, the subject and the price\n- I send progress photos while the work is on the easel\n- The finished work is packed and shipped to you\n\n## Good to know\n\nEvery piece is made by hand with fire and acrylics, so no two are the same. **Allow several weeks** for a portrait."
+  },
+  {
+    "title": "Shipping",
+    "slug": "shipping",
+    "menu": false,
+    "image": "",
+    "body": "Sample page for the demo. This one is not in the menu; open it at shipping.html.\n\nWrite your real shipping and returns terms here."
+  }
+]
