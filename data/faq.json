@@ -1,0 +1,18 @@
+[
+  {
+    "q": "How do I buy a painting?",
+    "a": "Open the work and press Buy. You pay securely online and I contact you to arrange delivery."
+  },
+  {
+    "q": "Who pays for shipping?",
+    "a": "The buyer pays shipping. I will confirm the cost before you pay. (Sample answer. Samuel to confirm.)"
+  },
+  {
+    "q": "What if my work arrives damaged?",
+    "a": "Tell me within 48 hours with photos and we will sort it out. (Sample answer. Samuel to confirm.)"
+  },
+  {
+    "q": "Do you take commissions?",
+    "a": "Yes. Send a message through the [contact page](contact.html) with what you have in mind."
+  }
+]

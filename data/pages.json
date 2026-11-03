@@ -1,16 +1,20 @@
 [
   {
-    "title": "Commissions",
-    "slug": "commissions",
-    "menu": true,
-    "image": "",
-    "body": "Sample page for the demo. Edit or delete it in the admin.\n\n## How a commission works\n\n- Tell me what you have in mind through the [contact page](contact.html)\n- We agree the size, the subject and the price\n- I send progress photos while the work is on the easel\n- The finished work is packed and shipped to you\n\n## Good to know\n\nEvery piece is made by hand with fire and acrylics, so no two are the same. **Allow several weeks** for a portrait."
-  },
-  {
-    "title": "Shipping",
+    "title": "Shipping and returns",
     "slug": "shipping",
     "menu": false,
+    "footer": true,
     "image": "",
-    "body": "Sample page for the demo. This one is not in the menu; open it at shipping.html.\n\nWrite your real shipping and returns terms here."
+    "body": "Draft for Samuel to confirm.\n\n## Shipping\n\nThe buyer pays shipping. I confirm the cost before you pay. Works are packed carefully and sent with tracking.\n\n## Damage in transit\n\nIf your order arrives damaged, send photos within 48 hours and we will agree on a fix.\n\n## Returns\n\nOriginal works are final sale. Prints can be returned within 7 days if unused.",
+    "description": ""
+  },
+  {
+    "title": "Privacy",
+    "slug": "privacy",
+    "menu": false,
+    "footer": true,
+    "image": "",
+    "body": "Draft for Samuel to confirm.\n\nWe collect only what you send us: your name, email, phone number and delivery address. We use it to reply to you, send your order and, if you subscribe, send the newsletter. We do not sell your details. Write to us to have them removed.",
+    "description": ""
   }
 ]

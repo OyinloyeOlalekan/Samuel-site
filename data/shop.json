@@ -1,0 +1,35 @@
+[
+  {
+    "title": "Hadassah, A3 print",
+    "image": "/img/hadassah.jpg",
+    "price": "₦35,000",
+    "description": "Sample product. Giclee print on archival paper.",
+    "options": "A4, A3, A2",
+    "options_label": "Size",
+    "stock": "20",
+    "buy_url": "",
+    "status": "active"
+  },
+  {
+    "title": "Tales of Yesterday, A3 print",
+    "image": "/img/tales-of-yesterday.jpg",
+    "price": "₦35,000",
+    "description": "Sample product. Giclee print on archival paper.",
+    "options": "A4, A3, A2",
+    "options_label": "Size",
+    "stock": "3",
+    "buy_url": "",
+    "status": "active"
+  },
+  {
+    "title": "Hairitage 1, framed print",
+    "image": "/img/hairitage-1.jpg",
+    "price": "₦60,000",
+    "description": "Sample product. Framed and ready to hang.",
+    "options": "",
+    "options_label": "",
+    "stock": "",
+    "buy_url": "",
+    "status": "active"
+  }
+]

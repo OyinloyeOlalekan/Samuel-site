@@ -1,0 +1,13 @@
+{
+  "layout": "gallery",
+  "theme": "",
+  "show_picker": true,
+  "shop_mode": "dummy",
+  "hero_effect": "fade",
+  "show_events": true,
+  "show_shop": true,
+  "show_faq": true,
+  "show_old": true,
+  "shipping_fee": 0,
+  "footer_note": "Shipping is paid by the buyer. Please report any damage within 48 hours of delivery."
+}

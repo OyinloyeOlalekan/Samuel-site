@@ -1,0 +1,18 @@
+[
+  {
+    "code": "WELCOME15",
+    "type": "percent",
+    "value": 15,
+    "active": true,
+    "expires": "2026-12-15",
+    "min": 0
+  },
+  {
+    "code": "SAVE5000",
+    "type": "fixed",
+    "value": 5000,
+    "active": true,
+    "expires": "",
+    "min": 30000
+  }
+]

@@ -1,0 +1,32 @@
+[
+  {
+    "title": "Studio open day",
+    "date": "2026-12-12 15:00",
+    "end": "",
+    "place": "Lagos (sample address)",
+    "image": "/img/hadassah.jpg",
+    "description": "Sample event. See the new works in person and watch a fire painting being made.",
+    "signup": true,
+    "link": ""
+  },
+  {
+    "title": "Pyrofusion workshop",
+    "date": "2027-01-23 11:00",
+    "end": "",
+    "place": "Online (sample)",
+    "image": "/img/tales-of-yesterday.jpg",
+    "description": "Sample event. A short live session on painting with fire.",
+    "signup": true,
+    "link": ""
+  },
+  {
+    "title": "Group exhibition",
+    "date": "2026-09-05",
+    "end": "2026-09-07",
+    "place": "Sample gallery",
+    "image": "/img/the-immigrant-1.jpg",
+    "description": "Sample past event, shown under Past events.",
+    "signup": false,
+    "link": ""
+  }
+]

@@ -20,7 +20,7 @@
   var hero = $(".hero");
   if (hero) (function () {
     var slides = $$(".hs", hero), N = slides.length, cur = 0, busy = false, timer = null;
-    var bar = $(".hbar", hero), cap = $(".hcap", hero), DUR = 6500;
+    var bar = $(".hbar", hero), cap = $(".hcap", hero), DUR = 6500, FADE = hero.getAttribute("data-fx") !== "burn";
     var J = []; for (var k = 0; k <= 26; k++) J.push(Math.sin(k * 0.9) * 0.5 + Math.sin(k * 2.3 + 1.2) * 0.3 + (Math.random() - 0.5) * 0.5);
     function edge(p, dir, lead) {   /* a ragged flame line that sweeps across the picture; lead = how far the glowing rim sits ahead of it */
       var base = 112 - p * 128 - lead, pts = [];
@@ -62,6 +62,12 @@
       setCap(nxt);
       var after = function () { from.classList.remove("on"); to.style.zIndex = ""; cur = nxt; busy = false; schedule(); };
       if (RM) { to.classList.add("on"); after(); return; }
+      if (FADE) {      /* the simple, seamless change: one picture fades into the next */
+        to.classList.add("on"); from.classList.add("out");
+        var nn0 = slides[(nxt + dir + N) % N]; $$("img", nn0).forEach(function (im) { im.loading = "eager"; });
+        setTimeout(function () { from.classList.remove("out"); after(); }, 1300);
+        return;
+      }
       to.style.zIndex = 2; to.classList.add("on");
       $(".m", to).style.clipPath = edge(0, dir, 0); $(".g", to).style.clipPath = edge(0, dir, 3.4);
       var nn = slides[(nxt + dir + N) % N]; $$("img", nn).forEach(function (im) { im.loading = "eager"; });
@@ -75,7 +81,7 @@
     function start() {
       if (started) return; started = true;
       hero.classList.add("go");
-      if (RM) { hero.classList.add("burnt"); schedule(); return; }
+      if (RM || FADE) { hero.classList.add("burnt"); schedule(); return; }
       busy = true;
       var s0 = slides[0];
       burn(s0, 1, 2600, function () { hero.classList.add("burnt"); busy = false; schedule(); });

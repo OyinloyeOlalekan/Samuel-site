@@ -1,0 +1,42 @@
+[
+  {
+    "image": "/img/the-immigrant-2.jpg",
+    "title": "The Immigrant 2",
+    "subtitle": "Fire and acrylics on canvas, 2025",
+    "link": "work-the-immigrant-2",
+    "focus": "center",
+    "alt": "The Immigrant 2, fire and acrylics on canvas, 2025"
+  },
+  {
+    "image": "/img/hairitage-1.jpg",
+    "title": "Hairitage 1",
+    "subtitle": "Fire and acrylics on canvas, 2026",
+    "link": "work-hairitage-1",
+    "focus": "upper",
+    "alt": "Hairitage 1, fire and acrylics on canvas, 2026"
+  },
+  {
+    "image": "/img/the-immigrant-1.jpg",
+    "title": "The Immigrant 1",
+    "subtitle": "Fire and acrylics on canvas, 2025",
+    "link": "work-the-immigrant-1",
+    "focus": "center",
+    "alt": "The Immigrant 1, fire and acrylics on canvas, 2025"
+  },
+  {
+    "image": "/img/hairitage-2.jpg",
+    "title": "Hairitage 2",
+    "subtitle": "Fire and acrylics on canvas, 2026",
+    "link": "work-hairitage-2",
+    "focus": "top",
+    "alt": "Hairitage 2, fire and acrylics on canvas, 2026"
+  },
+  {
+    "image": "/img/hadassah.jpg",
+    "title": "Hadassah",
+    "subtitle": "Fire and acrylics on canvas, 2025",
+    "link": "work-hadassah",
+    "focus": "upper",
+    "alt": "Hadassah, fire and acrylics on canvas, 2025"
+  }
+]

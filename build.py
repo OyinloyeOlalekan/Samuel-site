@@ -1,4 +1,4 @@
-import os, shutil, json, html, re, datetime
+import os, shutil, json, html, re, datetime, zlib
 
 try:
     from PIL import Image          # optional: makes small WebP copies of every photo so pages load fast
@@ -34,6 +34,9 @@ C["works"] = load("works.json")
 C["site"].update(load("contact.json"))
 S = C["site"]
 NAME = S["name"]
+ST = {"layout": "gallery", "theme": "", "show_picker": True, "shop_mode": "dummy", "hero_effect": "fade", "show_events": True,
+      "show_shop": True, "show_faq": True, "show_old": True, "shipping_fee": 0, "footer_note": ""}
+ST.update(load_optional("settings.json", {}))
 e = html.escape
 SITE_URL = (os.environ.get("SITE_URL") or S.get("site_url") or "https://www.example.com").rstrip("/")   # the real web address, set in data/contact.json
 CLEAN = os.environ.get("CLEAN_URLS") == "1"     # production build for Cloudflare Pages: links without ".html"
@@ -43,16 +46,19 @@ if "example.com" in SITE_URL:
 
 # ---------- the three layouts the client can choose from ----------
 # key, label, folder ("" = the site root), one-line description, colour theme it opens with
-LAYOUTS = [
-    ("original", "Original", "original", "Top menu and a full-screen slideshow", "white"),
-    ("gallery", "Gallery", "", "Dark, large type, paintings burn into view", "ember"),
-    ("salon", "Salon", "salon", "Side menu, one large painting after another", "paper"),
-]
-NATIVE = {"original": "white", "gallery": "ember", "salon": "ember"}   # the colours each stylesheet has built in
 THEMES = "ember|paper|sage|sky|brown|navy|white"
+_BASE = [
+    ("original", "Original", "Top menu and a full-screen slideshow", "white"),
+    ("gallery", "Gallery", "Dark, large type, paintings burn into view", "ember"),
+    ("salon", "Salon", "Side menu, one large painting after another", "paper"),
+]
+ROOT_LAYOUT = ST.get("layout") if ST.get("layout") in ("original", "gallery", "salon") else "gallery"
+PICKER = bool(ST.get("show_picker"))      # the layout and colour chooser (for the preview only). Off on the real site
+LAYOUTS = [(k, l, "" if k == ROOT_LAYOUT else k, b, (ST["theme"] if (k == ROOT_LAYOUT and ST.get("theme") in THEMES.split("|")) else d)) for (k, l, b, d) in _BASE]
+NATIVE = {"original": "white", "gallery": "ember", "salon": "ember"}   # the colours each stylesheet has built in
 
 # ---------- extra pages added in the CMS (data/pages.json) ----------
-RESERVED = {"index", "artist", "works", "contact", "cv", "subscribe"}
+RESERVED = {"index", "artist", "works", "contact", "cv", "subscribe", "events", "shop", "faq", "old-works", "demo-orders"}
 EXTRA = []
 _used = set(RESERVED)
 for _p in load_optional("pages.json", []):
@@ -196,15 +202,99 @@ for w in C["works"]:
     w["status"] = "" if w.get("status") in (None, "", "available") else w["status"]
     w["desc"] = [p for p in (w.get("desc") or []) if str(p).strip()]
     w["image"] = (w.get("image") or f"img/{slug}.jpg").lstrip("/")
+    q = str(w.get("qty") or "").strip()
+    w["qty"] = int(q) if q.isdigit() else None
     if not w["buy_url"].lower().startswith("https://"):
         w["buy_url"] = ""
-BY_SLUG = {w["slug"]: w for w in C["works"]}
-ALL_KEYS = ALL_KEYS + ["work-" + w["slug"] for w in C["works"]]
+# statuses: available, sold, wip show on the Works page. "old" goes to the Old works page. "hidden" is kept in the CMS but not built at all.
+ALLW = C["works"]
+C["old"] = [w for w in ALLW if w["status"] == "old"]
+C["works"] = [w for w in ALLW if w["status"] not in ("old", "hidden")]
+BY_SLUG = {w["slug"]: w for w in ALLW if w["status"] != "hidden"}
+
+FAQ = [x for x in load_optional("faq.json", []) if str(x.get("q") or "").strip()]
+EVENTS = [x for x in load_optional("events.json", []) if str(x.get("title") or "").strip()]
+SHOP = [x for x in load_optional("shop.json", []) if str(x.get("title") or "").strip() and x.get("status") != "hidden"]
+BUILTIN = []
+if ST.get("show_events") and EVENTS:
+    BUILTIN.append(("events", "Events"))
+if ST.get("show_shop") and SHOP:
+    BUILTIN.append(("shop", "Shop"))
+if ST.get("show_old") and C["old"]:
+    BUILTIN.append(("old-works", "Old works"))
+if ST.get("show_faq") and FAQ:
+    BUILTIN.append(("faq", "FAQ"))
+MENU_LINKS = BUILTIN + [(p["slug"], p["title"]) for p in MENU_PAGES]
+FOOT_PAGES = [p for p in EXTRA if p.get("footer")]
+ALL_KEYS = ALL_KEYS + [k for k, _t in BUILTIN] + ["work-" + w["slug"] for w in C["works"] + C["old"]]
+DUMMY = ST.get("shop_mode", "dummy") != "live"      # dummy: the shop shows a test checkout. live: Buy buttons go to the payment links
 DIRS = ["l", "u", "r", "d"]          # images arrive from the left, below, the right and above in turn
 
 
 def meta(w):
     return ", ".join(x for x in (w["medium"], w["year"]) if x)
+
+
+def link_href(l):
+    """a link typed in the CMS: a full address, a page name (events, works, contact), or an artwork page"""
+    l = str(l or "").strip()
+    if not l:
+        return ""
+    if l.lower().startswith(("https://", "http://", "mailto:", "tel:")):
+        return l
+    l = l.lstrip("/")
+    if l.endswith(".html") or "#" in l:
+        return cl(l)
+    return cl(l + ".html")
+
+
+FOCUS = {"top": "50% 14%", "upper": "50% 28%", "center": "50% 40%", "lower": "50% 62%", "bottom": "50% 82%"}
+
+
+def hero_items():
+    """the home slideshow. data/slides.json (edited in the CMS: any number of slides) or the older hero list"""
+    raw = load_optional("slides.json", None)
+    if raw is None:
+        raw = [{"image": f'img/{h["img"]}.jpg', "pos": h.get("pos"), "alt": h.get("alt")} for h in C.get("hero", [])]
+    out = []
+    for h in raw:
+        im = str(h.get("image") or "").strip().lstrip("/")
+        if not im:
+            continue
+        w = BY_SLUG.get(os.path.splitext(os.path.basename(im))[0])
+        title = str(h.get("title") or "").strip() or (w["title"] if w else "")
+        sub = str(h.get("subtitle") or "").strip() or (meta(w) if w else "")
+        link = link_href(h.get("link"))
+        href = link or (cl("work-" + w["slug"] + ".html") if w else cl("works.html"))
+        alt = str(h.get("alt") or "").strip() or title or NAME
+        out.append(dict(rel=im, pos=h.get("pos") or FOCUS.get(str(h.get("focus") or ""), "50% 30%"), alt=alt, title=title or alt, sub=sub, href=href))
+    return out
+
+
+
+
+def parse_dt(v):
+    t = str(v or "").strip().replace("T", " ")
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.datetime.strptime(t, fmt)
+        except ValueError:
+            pass
+    return None
+
+
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+def when_text(a, b=None):
+    if not a:
+        return ""
+    t = f"{DAYS[a.weekday()]} {a.day} {MONTHS[a.month - 1]} {a.year}"
+    if "T" in str(a.isoformat()) and (a.hour or a.minute):
+        h = a.hour % 12 or 12
+        t += f", {h}:{a.minute:02d} {'AM' if a.hour < 12 else 'PM'}"
+    return t
 
 
 # ---------- addresses ----------
@@ -277,11 +367,11 @@ def md(text):
     return "\n".join(out)
 
 
-def lightbox():
+def lightbox(lst=None):
     """the artwork pop-up and its data, the same in every layout"""
-    wdata = json.dumps([{"slug": w["slug"], "title": w["title"], "size": w["size"], "medium": w["medium"], "year": w["year"], "status": w["status"],
+    wdata = json.dumps([{"qty": w["qty"], "slug": w["slug"], "title": w["title"], "size": w["size"], "medium": w["medium"], "year": w["year"], "status": w["status"],
                          "desc": w["desc"], "image": U(variants(w["image"])["large"]), "thumb": U(variants(w["image"])["src"]),
-                         "price": w["price"], "buy_url": w["buy_url"], "page": cl("work-" + w["slug"] + ".html")} for w in C["works"]], ensure_ascii=False).replace("</", "<\\/")
+                         "price": w["price"], "buy_url": w["buy_url"], "page": cl("work-" + w["slug"] + ".html")} for w in (lst if lst is not None else C["works"])], ensure_ascii=False).replace("</", "<\\/")
     return f'''<script type="application/json" id="works-data">{wdata}</script>
 <div class="lb" id="lb" data-wa="{S["whatsapp_digits"]}" data-name="{e(NAME)}" role="dialog" aria-modal="true" aria-label="Artwork detail" hidden>
   <button class="lb-x" id="lb-x" type="button" aria-label="Close"><i></i><i></i></button>
@@ -314,26 +404,32 @@ def page_shell(L, key, title, cls, body, header, footer, fonts, wrapped=False, e
         links.append({"k": k2, "name": label, "blurb": blurb, "href": cl(href)})
     if key == "404":
         links = []
-    boot = (f'<script>(function(){{try{{var v="",k="samuel-theme-{lkey}";try{{v=localStorage.getItem(k)||""}}catch(e){{}}'
-            f'if(!v){{var m=(window.name||"").match(new RegExp(k+"=([a-z]*)"));v=m?m[1]:""}}'
-            'var q=new URLSearchParams(location.search).get("theme");if(q)v=q;'
-            f'if(!/^({THEMES})$/.test(v))v="{default}";'
-            f'if(v!=="{NATIVE[lkey]}")document.documentElement.setAttribute("data-theme",v);'
-            'else document.documentElement.removeAttribute("data-theme")}catch(e){}})()</script>')
+    if PICKER:
+        boot = (f'<script>(function(){{try{{var v="",k="samuel-theme-{lkey}";try{{v=localStorage.getItem(k)||""}}catch(e){{}}'
+                f'if(!v){{var m=(window.name||"").match(new RegExp(k+"=([a-z]*)"));v=m?m[1]:""}}'
+                'var q=new URLSearchParams(location.search).get("theme");if(q)v=q;'
+                f'if(!/^({THEMES})$/.test(v))v="{default}";'
+                f'if(v!=="{NATIVE[lkey]}")document.documentElement.setAttribute("data-theme",v);'
+                'else document.documentElement.removeAttribute("data-theme")}catch(e){}})()</script>')
+    else:      # the colour is set in the CMS (Settings), so nothing is remembered in the browser
+        boot = ('' if default == NATIVE[lkey] else f'<script>document.documentElement.setAttribute("data-theme","{default}")</script>')
     jsname = {"original": "original.js", "gallery": "gallery.js", "salon": "salon.js"}[lkey]
     inner = f'''{boot}
-<div class="page {lkey} {cls}" data-layout="{lkey}" data-theme-default="{default}" data-layouts="{e(json.dumps(links))}"{demo_attr}>
+{promo_html()}
+<div class="page {lkey} {cls}" data-layout="{lkey}" data-theme-default="{default}" data-picker="{1 if PICKER else 0}" data-layouts="{e(json.dumps(links))}"{demo_attr}>
 {header}
 <main id="main">
 {body}
 </main>
 {footer}
 </div>
+{popup_html() if key == "index" else ""}
 {extra}
+{cfg_json()}
 <noscript><style>.ph img{{opacity:1}}</style></noscript>
 <script src="{PFX}common.js"></script>
 <script src="{jsname}"></script>'''
-    head_links = f'{fonts}<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="{PFX}picker.css">'
+    head_links = f'{fonts}<link rel="stylesheet" href="style.css">' + (f'<link rel="stylesheet" href="{PFX}picker.css">' if PICKER else "")
     if CLEAN:
         inner = re.sub(r'href="((?:\.\./)*(?:[a-z0-9\-]+/)*[a-z0-9\-]+\.html(?:#[^"]*)?)"', lambda m: 'href="' + cl(m.group(1)) + '"', inner)
     if wrapped:
@@ -341,7 +437,7 @@ def page_shell(L, key, title, cls, body, header, footer, fonts, wrapped=False, e
     sd = SEO.get(key) or {"desc": f"{NAME}, visual artist. Fire-on-canvas portraits in the pyrofusion technique.", "image": None, "type": "website", "ld": []}
     desc = sd["desc"]
     canon = page_url(key if key != "404" else "index")
-    robots = '<meta name="robots" content="noindex,follow">' if (folder or key == "404") else ""      # the extra layouts are for choosing only
+    robots = '<meta name="robots" content="noindex,follow">' if (folder or key in ("404", "demo-orders")) else ""      # the extra layouts are for choosing only
     og_img = abs_img(sd["image"], sd.get("alpha", False)) if sd.get("image") else ""
     og = (f'<meta property="og:site_name" content="{e(NAME)}"><meta property="og:type" content="{sd["type"]}">'
           f'<meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{e(canon)}">'
@@ -403,7 +499,7 @@ def artwork_ld(w):
 
 def build_seo():
     P = {}
-    hero0 = f'img/{C["hero"][0]["img"]}.jpg' if C["hero"] else None
+    hero0 = HERO[0]["rel"] if HERO else None
     P["index"] = dict(title=f"{NAME} ({S['nickname']}) | Fire-on-canvas artist, Nigeria", image=hero0, type="website",
                       desc=f"{NAME}, visual artist from Nigeria. Fire and acrylic paintings in the pyrofusion technique. See available works, commissions and collections.",
                       ld=[{"@type": "WebSite", "name": NAME, "url": SITE_URL + "/"}, person_ld(trim(C["bio"][0], 300) if C.get("bio") else "")])
@@ -426,7 +522,13 @@ def build_seo():
         pic = str(p.get("image") or "").lstrip("/")
         P[p["slug"]] = dict(title=f'{p["title"]} | {NAME}', image=pic or hero0, type="website",
                             desc=trim(p.get("description") or md_text(p.get("body")) or p["title"]), ld=[])
-    for w in C["works"]:
+    P["events"] = dict(title=f"Events | {NAME}", image=hero0, type="website", desc=f"Exhibitions, studio days and limited-time sales by {NAME}. Sign up to come.", ld=[])
+    P["shop"] = dict(title=f"Shop | Prints by {NAME}", image=hero0, type="website", desc=f"Prints and more from {NAME}. Order online.", ld=[])
+    P["old-works"] = dict(title=f"Old works | {NAME}", image=(C["old"][0]["image"] if C["old"] else hero0), type="website",
+                          desc=f"Earlier paintings by {NAME}. Ask about an older work.", ld=[])
+    P["faq"] = dict(title=f"Questions and answers | {NAME}", image=hero0, type="website", desc=f"Answers about buying, shipping and commissions from {NAME}.",
+                    ld=[{"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": x["q"], "acceptedAnswer": {"@type": "Answer", "text": md_text(x.get("a"))}} for x in FAQ]}] if FAQ else [])
+    for w in C["works"] + C["old"]:
         t = f'{w["title"]}, {w["year"]}' if w["year"] else w["title"]
         d = trim(" ".join(w["desc"])) or trim(", ".join(x for x in (w["medium"], w["size"], w["year"]) if x) + f". Painting by {NAME}.")
         P["work-" + w["slug"]] = dict(title=f"{t} | {NAME}", image=w["image"], type="website", desc=d,
@@ -434,6 +536,7 @@ def build_seo():
     return P
 
 
+HERO = hero_items()
 SEO = build_seo()
 
 
@@ -443,9 +546,10 @@ def wa_link(text):
 
 def work_page_body(w, kind):
     """one artwork on its own page (so search engines and shared links can reach it). kind 'ph' = Gallery/Salon pictures, 'img' = Original"""
-    n = len(C["works"])
-    i = C["works"].index(w)
-    others = [C["works"][(i + k) % n] for k in range(1, min(5, n))]
+    pool = C["old"] if w in C["old"] else C["works"]
+    n = len(pool)
+    i = pool.index(w)
+    others = [pool[(i + k) % n] for k in range(1, min(5, n))]
     alt = w["title"] + (", " + w["medium"] if w["medium"] else "")
     pic = img(w["image"], alt, "(min-width:900px) 52vw, 92vw", high=True)
     rows = [("Size", w["size"]), ("Medium", w["medium"]), ("Year", w["year"])]
@@ -459,13 +563,12 @@ def work_page_body(w, kind):
     paras = "".join(f"<p>{e(p)}</p>" for p in w["desc"])
     ask = wa_link(f"Hello {NAME}, I am interested in \u201c{w['title']}\u201d.")
     if w["status"] == "sold":
-        buy = f'<p class="wp-note">This work has been sold. Ask about a similar piece or a commission.</p><a class="buy" id="wp-buy" href="{ask}" target="_blank" rel="noopener">Ask on WhatsApp</a>'
+        buy = '<p class="wp-note">This work has been sold. Ask about a similar piece or a commission.</p><a class="buy" id="wp-buy" href="#">Ask about a similar piece</a>'
     elif w["buy_url"]:
-        buy = f'<a class="buy" id="wp-buy" href="{e(w["buy_url"])}" target="_blank" rel="noopener">Buy this work</a>'
-    elif w["price"] and DEMO_API:
-        buy = '<a class="buy" id="wp-buy" href="#">Buy this work</a>'
+        buy = f'<a class="buy" id="wp-buy" data-link="1" href="{e(w["buy_url"])}" target="_blank" rel="noopener">Buy this work</a>'
     else:
-        buy = f'<a class="buy" id="wp-buy" href="{ask}" target="_blank" rel="noopener">{"Enquire to buy" if w["price"] else "Enquire about this work"}</a>'
+        lab = "Buy this work" if (w["price"] and (DUMMY or DEMO_API)) else ("Request to buy" if w["price"] else "Enquire about this work")
+        buy = f'<a class="buy" id="wp-buy" href="#">{lab}</a>'
     cards = ""
     for r in others:
         href = cl("work-" + r["slug"] + ".html")
@@ -484,7 +587,8 @@ def work_page_body(w, kind):
 
 
 def work_page_extra(w):
-    one = {"slug": w["slug"], "title": w["title"], "price": w["price"], "buy_url": w["buy_url"], "status": w["status"]}
+    one = {"slug": w["slug"], "title": w["title"], "price": w["price"], "buy_url": w["buy_url"], "status": w["status"], "qty": w["qty"],
+           "image": U(variants(w["image"])["large"]), "thumb": U(variants(w["image"])["src"])}
     return f'<script type="application/json" id="work-one">{json.dumps(one, ensure_ascii=False).replace("</", "<" + chr(92) + "/")}</script>'
 
 
@@ -493,7 +597,7 @@ def work_page_extra(w):
 # =====================================================================================================
 def gallery_header(page):
     links = [("index", "Home"), ("artist", "Artist"), ("works", "Works"), ("contact", "Contact"), ("cv", "CV")]
-    links += [(p["slug"], p["title"]) for p in MENU_PAGES] + [("subscribe", "Subscribe")]
+    links += MENU_LINKS + [("subscribe", "Subscribe")]
     ml = "".join(f'<a href="{k}.html"{cur(page, k)}><span>{e(t)}</span></a>' for k, t in links)
     return f'''<header class="hdr">
   <a class="brand" href="index.html" aria-label="{e(NAME)}, home"><img class="logo" src="{U("img/logo.png")}" width="30" height="30" alt=""><span>{e(NAME)}</span></a>
@@ -515,6 +619,7 @@ def gallery_footer():
     <p class="ftr-h">Ask about a work or a commission</p>
     <a class="ftr-m" href="mailto:{S["email"]}">{S["email"]}</a>
     <div class="ftr-r"><span>{e(NAME)}, 2026</span><span class="soc">{SOCIAL}</span></div>
+    {fnote()}
   </div>
 </footer>'''
 
@@ -544,22 +649,22 @@ def gallery_pages():
   <div class="abt"><h1 data-split>Biography</h1>{bio}<h2 data-split>Artist statement</h2>{stm}</div>
 </div>'''
 
-    cards = ""
-    for i, w in enumerate(C["works"]):
-        extra = " data-extra" if i >= 26 else ""
-        cap = e(w.get("short") or w["title"])
-        st = "sold" if w["status"] == "sold" else ("wip" if w["status"] == "wip" else "available")
-        tag = '<em class="sold">Sold</em>' if st == "sold" else ('<em class="wip">In progress</em>' if st == "wip" else "")
-        alt = e(w["title"] + (", " + w["medium"] if w["medium"] else ""))
-        search = e(" ".join([w["title"], w["medium"], w["year"], w["status"]]).lower())
-        cards += (f'<a class="work" href="work-{w["slug"]}.html" data-i="{i}" data-s="{search}" data-st="{st}" data-dir="{DIRS[i % 4]}"{extra}>'
-                  f'{ph(w["image"], alt, "(min-width:1100px) 30vw, 46vw")}<span class="cap"><b>{cap}</b><i>{e(w["year"])}</i></span>{tag}</a>\n')
-    P["works"] = f'''<section class="wk">
-  <div class="wk-top"><h1 data-split>Works</h1><p class="wk-n">{len(C["works"])} works</p></div>
+    def works_grid(lst, title, chips_on):
+        chips = '<div class="chips" role="group" aria-label="Filter works"><button type="button" data-f="" aria-pressed="true">All</button><button type="button" data-f="available" aria-pressed="false">Available</button><button type="button" data-f="sold" aria-pressed="false">Sold</button></div>' if chips_on else "<span></span>"
+        cards = ""
+        for i, w in enumerate(lst):
+            extra = " data-extra" if i >= 26 else ""
+            cap = e(w.get("short") or w["title"])
+            st = "sold" if w["status"] == "sold" else ("wip" if w["status"] == "wip" else "available")
+            tag = '<em class="sold">Sold</em>' if st == "sold" else ('<em class="wip">In progress</em>' if st == "wip" else "")
+            alt = e(w["title"] + (", " + w["medium"] if w["medium"] else ""))
+            search = e(" ".join([w["title"], w["medium"], w["year"], w["status"]]).lower())
+            cards += (f'<a class="work" href="work-{w["slug"]}.html" data-i="{i}" data-s="{search}" data-st="{st}" data-dir="{DIRS[i % 4]}"{extra}>'
+                      f'{ph(w["image"], alt, "(min-width:1100px) 30vw, 46vw")}<span class="cap"><b>{cap}</b><i>{e(w["year"])}</i></span>{tag}</a>\n')
+        return f'''<section class="wk">
+  <div class="wk-top"><h1 data-split>{title}</h1><p class="wk-n">{len(lst)} works</p></div>
   <div class="wk-tools">
-    <div class="chips" role="group" aria-label="Filter works">
-      <button type="button" data-f="" aria-pressed="true">All</button><button type="button" data-f="available" aria-pressed="false">Available</button><button type="button" data-f="sold" aria-pressed="false">Sold</button>
-    </div>
+    {chips}
     <label class="search"><input id="q" type="search" placeholder="Search works" aria-label="Search works"></label>
   </div>
   <div class="wgrid">
@@ -567,6 +672,10 @@ def gallery_pages():
   <p class="empty" id="none" hidden>No works match. Try a different word or filter.</p>
   <div class="more"><button type="button" id="more">Show all works</button></div>
 </section>'''
+
+    P["works"] = works_grid(C["works"], "Works", True)
+    if "old-works" in ALL_KEYS:
+        P["old-works"] = works_grid(C["old"], "Old works", False)
 
     P["contact"] = f'''<section class="enq">
   <div class="enc">
@@ -603,7 +712,13 @@ def gallery_pages():
 {cvsec}</div>'''
 
     P["subscribe"] = '<h1 class="sr">Newsletter signup</h1>' + NEWS.replace('<section class="news"', '<section class="news news-pg"')
-    for w in C["works"]:
+    if "events" in ALL_KEYS:
+        P["events"] = events_body("g")
+    if "shop" in ALL_KEYS:
+        P["shop"] = shop_body("g")
+    if "faq" in ALL_KEYS:
+        P["faq"] = faq_body("g")
+    for w in C["works"] + C["old"]:
         P["work-" + w["slug"]] = work_page_body(w, "ph")
     for p in EXTRA:
         pic = str(p.get("image") or "").lstrip("/")
@@ -614,21 +729,16 @@ def gallery_pages():
 
 def gallery_home():
     slides = ""
-    for i, h in enumerate(C["hero"]):
-        w = BY_SLUG.get(h["img"])
-        title = w["title"] if w else h["alt"]
-        sub = meta(w) if w else ""
-        rel = f'img/{h["img"]}.jpg'
+    for i, h in enumerate(HERO):
         pos = f' style="object-position:{e(h["pos"])}"'
         sz = "(min-width:900px) 46vw, 92vw"
-        glow = img(rel, "", sz, attrs=pos + ' class="g" aria-hidden="true"')
-        main = img(rel, h["alt"], sz, high=(i == 0), attrs=pos + ' class="m"')
-        slides += (f'    <div class="hs{" on" if i == 0 else ""}" data-t="{e(title)}" data-m="{e(sub)}" data-h="{e(cl("work-" + w["slug"] + ".html") if w else cl("works.html"))}">'
+        glow = img(h["rel"], "", sz, attrs=pos + ' class="g" aria-hidden="true"')
+        main = img(h["rel"], h["alt"], sz, high=(i == 0), attrs=pos + ' class="m"')
+        slides += (f'    <div class="hs{" on" if i == 0 else ""}" data-t="{e(h["title"])}" data-m="{e(h["sub"])}" data-h="{e(h["href"])}">'
                    f'{glow}{main}</div>\n')
-    f0 = BY_SLUG.get(C["hero"][0]["img"]) if C["hero"] else None
-    cap_t = f0["title"] if f0 else ""
-    cap_m = meta(f0) if f0 else ""
-    cap_l = f'work-{f0["slug"]}.html' if f0 else "works.html"
+    cap_t = HERO[0]["title"] if HERO else ""
+    cap_m = HERO[0]["sub"] if HERO else ""
+    cap_l = HERO[0]["href"] if HERO else "works.html"
 
     cards = ""
     for i, w in enumerate(C["works"][:8]):
@@ -638,7 +748,7 @@ def gallery_home():
 
     name_lines = "".join(f'<span class="ln"><span>{e(p)}</span></span>' for p in NAME.split(" ", 1))
     facts = "".join(f"<li>{e(t)}</li>" for t in C["notices"])
-    return f'''<section class="hero" aria-roledescription="carousel" aria-label="Featured works">
+    return f'''<section class="hero" aria-roledescription="carousel" aria-label="Featured works" data-fx="{e(str(ST.get("hero_effect") or "fade"))}">
   <div class="hcopy">
     <h1 class="hname" aria-label="{e(NAME)}">{name_lines}</h1>
     <p class="hrole">{e(S["role"])}. Fire and acrylics on canvas.</p>
@@ -649,7 +759,7 @@ def gallery_home():
     </div>
     <div class="hctl">
       <button type="button" class="ha p" aria-label="Previous work">{ARR_L}</button>
-      <span class="hn"><b id="h-i">1</b> of {len(C["hero"])}</span>
+      <span class="hn"><b id="h-i">1</b> of {len(HERO)}</span>
       <button type="button" class="ha n" aria-label="Next work">{ARR_R}</button>
       <i class="hbar" aria-hidden="true"></i>
     </div>
@@ -677,9 +787,167 @@ def titles(key):
 def extra_for(key):
     if key == "works":
         return lightbox()
+    if key == "old-works":
+        return lightbox(C["old"])
     if key.startswith("work-"):
         return work_page_extra(BY_SLUG[key[5:]])
     return ""
+
+
+# =====================================================================================================
+#  EVENTS, SHOP, FAQ, POP-UP, ANNOUNCEMENT BAR (the same markup in every layout)
+# =====================================================================================================
+PROMO = load_optional("promo.json", {})
+POPUP = load_optional("popup.json", {})
+
+
+def attr_json(d):
+    return e(json.dumps(d, ensure_ascii=False))
+
+
+def split(kind):
+    return " data-split" if kind == "g" else ""
+
+
+def events_body(kind):
+    now = datetime.datetime.now()
+    cards = []
+    for ev in EVENTS:
+        a, b = parse_dt(ev.get("date")), parse_dt(ev.get("end"))
+        if b:
+            end = b
+        elif a and len(str(ev.get("date") or "").strip()) <= 10:
+            end = a + datetime.timedelta(days=1)
+        elif a:
+            end = a + datetime.timedelta(hours=3)
+        else:
+            end = None
+        title = str(ev["title"]).strip()
+        pic = str(ev.get("image") or "").strip().lstrip("/")
+        fig = f'<div class="ev-pic">{img(pic, title, "(min-width:900px) 38vw, 92vw")}</div>' if pic else ""
+        when = when_text(a) + (" to " + when_text(b) if b else "")
+        place = f'<p class="ev-p">{e(ev["place"])}</p>' if str(ev.get("place") or "").strip() else ""
+        signup = ""
+        if ev.get("signup", True):
+            signup = (f'<details class="ev-f"><summary class="btn">Sign up for this event</summary>'
+                      f'<form data-form data-kind="event"{W3F} data-subject="Event sign-up: {e(title)}" novalidate>'
+                      f'<input type="hidden" name="event" value="{e(title)}">'
+                      f'<div class="fld"><label>Name<input name="name" autocomplete="name" required></label></div>'
+                      f'<div class="fld"><label>Email<input name="email" type="email" autocomplete="email" required></label></div>'
+                      f'<div class="fld"><label>Phone number<input name="phone" type="tel" autocomplete="tel"></label></div>'
+                      f'<div class="fld"><label>Number of guests<input name="guests" type="number" min="1" max="10" value="1"></label></div>'
+                      f'<button class="btn" type="submit">Send my sign-up</button></form><p class="fmsg" role="status"></p></details>')
+        if str(ev.get("link") or "").strip():
+            signup += f'<a class="link" href="{e(link_href(ev["link"]))}">More details</a>'
+        html_ = (f'<article class="ev" data-end="{end.isoformat() if end else ""}" data-start="{a.isoformat() if a else ""}">{fig}'
+                 f'<div class="ev-t"><p class="ev-d">{e(when)}</p><h2>{e(title)}</h2>{place}{md(ev.get("description"))}<div class="ev-a">{signup}</div></div></article>')
+        cards.append((a or now, end or now, html_))
+    up = [c for c in sorted(cards, key=lambda c: c[0]) if c[1] >= now]
+    past = [c for c in sorted(cards, key=lambda c: c[0], reverse=True) if c[1] < now]
+    empty = '<p class="fx-sub" data-empty>No events are planned right now. Subscribe to the newsletter to hear first.</p>' if not up else ""
+    return f'''<section class="fx evs">
+  <h1{split(kind)}>Events</h1>
+  <p class="fx-sub">Exhibitions, studio days and limited-time sales. Sign up to come.</p>
+  <h2 class="fx-h" id="ev-up-h">Upcoming</h2>
+  <div class="evlist" id="ev-up">{"".join(c[2] for c in up)}{empty}</div>
+  <h2 class="fx-h" id="ev-past-h"{"" if past else " hidden"}>Past events</h2>
+  <div class="evlist past" id="ev-past">{"".join(c[2] for c in past)}</div>
+</section>'''
+
+
+def shop_body(kind):
+    cards = ""
+    for i, pr in enumerate(SHOP):
+        title = str(pr["title"]).strip()
+        pid = "p-" + slugify(title)
+        pic = str(pr.get("image") or "").strip().lstrip("/")
+        stock = str(pr.get("stock") or "").strip()
+        stock = int(stock) if stock.isdigit() else None
+        buy = str(pr.get("buy_url") or "").strip() if str(pr.get("buy_url") or "").lower().startswith("https://") else ""
+        data = {"id": pid, "title": title, "price": str(pr.get("price") or "").strip(), "image": U(variants(pic)["src"]) if pic else "", "max": stock, "url": buy}
+        opts = [o.strip() for o in str(pr.get("options") or "").split(",") if o.strip()]
+        sel = ""
+        if opts:
+            sel = f'<label class="po">{e(str(pr.get("options_label") or "Size"))}<select name="option">' + "".join(f"<option>{e(o)}</option>" for o in opts) + "</select></label>"
+        if DUMMY:
+            btn = '<button class="btn" type="button" data-add>Add to cart</button>'
+        elif buy:
+            btn = f'<a class="btn" href="{e(buy)}" target="_blank" rel="noopener">Buy now</a>'
+        else:
+            btn = '<button class="btn" type="button" data-req>Buy now</button>'
+        left = f'<p class="stk" data-stock>{"Only " + str(stock) + " in stock" if stock is not None and stock <= 5 else ""}</p>'
+        fig = f'<div class="prod-pic">{ph(pic, title, "(min-width:900px) 28vw, 90vw")}</div>' if pic else ""
+        cards += (f'<article class="prod" data-p="{attr_json(data)}" data-dir="{DIRS[i % 4]}">{fig}<div class="prod-t"><h2>{e(title)}</h2>'
+                  f'<p class="prod-pr">{e(data["price"])}</p>{md(pr.get("description"))}{sel}{left}{btn}</div></article>\n')
+    note = '<p class="fx-sub test">Test shop: nothing here charges real money. Orders are saved in this browser only.</p>' if DUMMY else ""
+    return f'''<section class="fx shopx">
+  <h1{split(kind)}>Shop</h1>
+  <p class="fx-sub">Prints and more. Each order is packed by hand.</p>{note}
+  <div class="pgrid">
+{cards}  </div>
+</section>'''
+
+
+def faq_body(kind):
+    items = "".join(f'<details class="faq"><summary>{e(x["q"])}</summary><div>{md(x.get("a"))}</div></details>' for x in FAQ)
+    return f'''<section class="fx faqx">
+  <h1{split(kind)}>Questions and answers</h1>
+  <div class="faql">{items}</div>
+  <p class="fx-sub">Something else? <a class="link" href="{cl("contact.html")}">Ask here</a>.</p>
+</section>'''
+
+
+def orders_body(kind):
+    return '''<section class="fx ordx">
+  <h1>Test orders</h1>
+  <p class="fx-sub">These are the orders placed on this test shop, saved in this browser only. Change an order's status as you would after a real payment. Nothing here is real money.</p>
+  <div id="orders-app"><p class="fx-sub">Loading...</p></div>
+</section>'''
+
+
+def promo_html():
+    if not PROMO.get("enabled") or not str(PROMO.get("text") or "").strip():
+        return ""
+    ends = str(PROMO.get("ends") or "").strip()
+    cd = f'<span class="promo-cd" data-ends="{e(ends)}"></span>' if ends else ""
+    btn = ""
+    if str(PROMO.get("button_text") or "").strip() and str(PROMO.get("button_link") or "").strip():
+        btn = f'<a class="promo-b" href="{e(link_href(PROMO.get("button_link")))}">{e(PROMO["button_text"])}</a>'
+    return (f'<div class="promo" id="promo" role="region" aria-label="Announcement" data-ends="{e(ends)}" data-id="{zlib.crc32((str(PROMO.get("text")) + ends).encode())}">'
+            f'<p>{e(PROMO["text"])} {cd}</p>{btn}<button class="promo-x" type="button" aria-label="Close announcement"><i></i><i></i></button></div>')
+
+
+def popup_html():
+    if not POPUP.get("enabled") or not (str(POPUP.get("title") or "").strip() or str(POPUP.get("text") or "").strip()):
+        return ""
+    pic = str(POPUP.get("image") or "").strip().lstrip("/")
+    fig = f'<div class="pop-pic">{img(pic, "", "(min-width:700px) 340px, 90vw")}</div>' if pic else ""
+    btn = ""
+    if str(POPUP.get("button_text") or "").strip() and str(POPUP.get("button_link") or "").strip():
+        btn = f'<a class="btn" href="{e(link_href(POPUP.get("button_link")))}">{e(POPUP["button_text"])}</a>'
+    ident = zlib.crc32((str(POPUP.get("title")) + str(POPUP.get("text")) + str(POPUP.get("start")) + str(POPUP.get("end"))).encode())
+    return (f'<div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="pop-t" hidden data-id="{ident}" data-start="{e(str(POPUP.get("start") or ""))}" '
+            f'data-end="{e(str(POPUP.get("end") or ""))}" data-once="{1 if POPUP.get("show_once", True) else 0}" data-delay="{e(str(POPUP.get("delay") or 2))}">'
+            f'<div class="pop-box"><button class="pop-x" type="button" aria-label="Close"><i></i><i></i></button>{fig}'
+            f'<div class="pop-c"><h2 id="pop-t">{e(str(POPUP.get("title") or ""))}</h2>{md(POPUP.get("text"))}{btn}</div></div></div>')
+
+
+def cfg_json():
+    cfg = {"mode": "dummy" if DUMMY else "live", "fee": float(ST.get("shipping_fee") or 0), "w3f": S.get("web3forms_key", ""), "name": NAME, "orders": cl("demo-orders.html")}
+    if DUMMY:
+        cfg["coupons"] = [c for c in load_optional("coupons.json", []) if str(c.get("code") or "").strip() and c.get("active", True)]
+    return '<script type="application/json" id="shop-cfg">' + json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+
+
+def fnote():
+    bits = []
+    if str(ST.get("footer_note") or "").strip():
+        bits.append(f'<span>{e(ST["footer_note"])}</span>')
+    for p in FOOT_PAGES:
+        bits.append(f'<a class="link" href="{p["slug"]}.html">{e(p["title"])}</a>')
+    if DUMMY and SHOP:
+        bits.append('<a class="link" href="demo-orders.html">Test orders</a>')
+    return f'<p class="fnote">{" ".join(bits)}</p>' if bits else ""
 
 
 def gen_gallery():
@@ -697,7 +965,7 @@ def gen_gallery():
 # =====================================================================================================
 def salon_header(page):
     links = [("index", "Home"), ("artist", "Artist"), ("works", "Works"), ("contact", "Contact"), ("cv", "CV")]
-    links += [(p["slug"], p["title"]) for p in MENU_PAGES] + [("subscribe", "Subscribe")]
+    links += MENU_LINKS + [("subscribe", "Subscribe")]
     nav = "".join(f'<a href="{k}.html"{cur(page, k)}><span class="nn">{i + 1:02d}</span>{e(t)}</a>' for i, (k, t) in enumerate(links))
     return f'''<header class="stop">
   <a class="brand" href="index.html" aria-label="{e(NAME)}, home"><img class="logo" src="{U("img/logo.png")}" width="30" height="30" alt=""><span>{e(NAME)}</span></a>
@@ -721,22 +989,18 @@ def salon_footer():
     <p class="ftr-h">Ask about a work or a commission</p>
     <a class="ftr-m" href="mailto:{S["email"]}">{S["email"]}</a>
     <div class="ftr-r"><span>{e(NAME)}, 2026</span><span class="soc">{SOCIAL}</span></div>
+    {fnote()}
   </div>
 </footer>'''
 
 
 def salon_home():
     figs = ""
-    for i, h in enumerate(C["hero"]):
-        w = BY_SLUG.get(h["img"])
-        title = w["title"] if w else h["alt"]
-        sub = meta(w) if w else ""
-        rel = f'img/{h["img"]}.jpg'
-        link = f'work-{w["slug"]}.html' if w else "works.html"
-        figs += (f'<figure class="fig" data-dir="{DIRS[i % 4]}"><a class="fa" href="{link}" aria-label="{e(title)}">'
-                 f'{ph(rel, h["alt"], "(min-width:900px) 52vw, 92vw", high=(i == 0))}</a>'
-                 f'<figcaption class="fc" data-fade><span class="fn">{i + 1:02d}</span><h2>{e(title)}</h2>'
-                 f'<p class="fm">{e(sub)}</p><a class="link" href="{link}">View this work</a></figcaption></figure>\n')
+    for i, h in enumerate(HERO):
+        figs += (f'<figure class="fig" data-dir="{DIRS[i % 4]}"><a class="fa" href="{e(h["href"])}" aria-label="{e(h["title"])}">'
+                 f'{ph(h["rel"], h["alt"], "(min-width:900px) 52vw, 92vw", high=(i == 0))}</a>'
+                 f'<figcaption class="fc" data-fade><span class="fn">{i + 1:02d}</span><h2>{e(h["title"])}</h2>'
+                 f'<p class="fm">{e(h["sub"])}</p><a class="link" href="{e(h["href"])}">View this work</a></figcaption></figure>\n')
     cards = ""
     for i, w in enumerate(C["works"][:8]):
         cards += (f'<a class="sq" href="work-{w["slug"]}.html" data-dir="{DIRS[i % 4]}">'
@@ -772,8 +1036,8 @@ def gen_salon():
 #  ORIGINAL: the first design, with the top menu bar and the full-screen slideshow
 # =====================================================================================================
 def original_header(page):
-    extra_d = "".join(f'<a href="{p["slug"]}.html"{cur(page, p["slug"])}>{e(p["title"])}</a>' for p in MENU_PAGES)
-    extra_m = "".join(f'<li><a href="{p["slug"]}.html">{e(p["title"])}</a></li>' for p in MENU_PAGES)
+    extra_d = "".join(f'<a href="{k}.html"{cur(page, k)}>{e(t)}</a>' for k, t in MENU_LINKS)
+    extra_m = "".join(f'<li><a href="{k}.html">{e(t)}</a></li>' for k, t in MENU_LINKS)
     logo = f'<img class="logo" src="{U("img/logo.png")}" width="40" height="40" alt="">'
     return f'''<header class="hdr">
   <a class="brand" href="index.html" aria-label="{e(NAME)}, home">{logo}<span class="wm">{e(S["wordmark"])}</span></a>
@@ -806,7 +1070,7 @@ def original_header(page):
 
 
 def original_footer():
-    return f'''<footer class="ftr"><div class="soc">{SOCIAL_M}</div><p>2026 &copy;{e(NAME)}</p></footer>
+    return f'''<footer class="ftr"><div class="soc">{SOCIAL_M}</div><p>2026 &copy;{e(NAME)}</p>{fnote()}</footer>
 <button class="totop" type="button" aria-label="Back to top"><svg viewBox="0 0 14 8"><path d="M1 7l6-6 6 6"/></svg>TOP</button>'''
 
 
@@ -833,8 +1097,8 @@ def gen_original():
     mq = "".join(f"<span>{e(n)}{wave}{wave}</span>" for n in C["notices"] * 2) if C["notices"] else ""
     mq_html = f'<div class="mq" aria-label="Current notices"><div class="mqt">{mq}</div></div>' if mq else ""
     slides = ""
-    for i, h in enumerate(C["hero"]):
-        im = img(f'img/{h["img"]}.jpg', h["alt"], "100vw", high=(i == 0), attrs=f' style="object-position:{e(h["pos"])}"')
+    for i, h in enumerate(HERO):
+        im = img(h["rel"], h["alt"], "100vw", high=(i == 0), attrs=f' style="object-position:{e(h["pos"])}"')
         slides += f'  <div class="hslide{" on" if i == 0 else ""}">{im}</div>\n'
     P["index"] = f'''<section class="hero" aria-roledescription="carousel" aria-label="Featured works">
 {slides}  <button class="sa p" type="button" aria-label="Previous slide">{CHEV_L}</button>
@@ -857,19 +1121,20 @@ def gen_original():
 </div>
 {ORIG_NEWS_BTN}'''
 
-    cards = ""
-    for i, w in enumerate(C["works"]):
-        extra = " data-extra" if i >= 26 else ""
-        cap = e(w.get("short") or w["title"])
-        if w["year"]:
-            cap += f", {e(w['year'])}"
-        tag = '<em class="sold">Sold</em>' if w["status"] == "sold" else ""
-        alt = w["title"] + (", " + w["medium"] if w["medium"] else "")
-        search = e(" ".join([w["title"], w["medium"], w["year"], w["status"]]).lower())
-        cards += (f'<a class="work" href="work-{w["slug"]}.html" data-i="{i}" data-s="{search}"{extra}>'
-                  f'{img(w["image"], alt, "(min-width:1000px) 30vw, 46vw")}<span>{cap}</span>{tag}</a>\n')
-    P["works"] = f'''<section class="wk">
-  <div class="wk-top"><h1>Works</h1>
+    def orig_works(lst, title):
+        cards = ""
+        for i, w in enumerate(lst):
+            extra = " data-extra" if i >= 26 else ""
+            cap = e(w.get("short") or w["title"])
+            if w["year"]:
+                cap += f", {e(w['year'])}"
+            tag = '<em class="sold">Sold</em>' if w["status"] == "sold" else ""
+            alt = w["title"] + (", " + w["medium"] if w["medium"] else "")
+            search = e(" ".join([w["title"], w["medium"], w["year"], w["status"]]).lower())
+            cards += (f'<a class="work" href="work-{w["slug"]}.html" data-i="{i}" data-s="{search}"{extra}>'
+                      f'{img(w["image"], alt, "(min-width:1000px) 30vw, 46vw")}<span>{cap}</span>{tag}</a>\n')
+        return f'''<section class="wk">
+  <div class="wk-top"><h1>{title}</h1>
     <label class="search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="q" type="search" placeholder="Search" aria-label="Search works"></label></div>
   <div class="wgrid">
 {cards}  </div>
@@ -878,6 +1143,10 @@ def gen_original():
 </section>
 {ORIG_NEWS_BTN}
 '''
+
+    P["works"] = orig_works(C["works"], "Works")
+    if "old-works" in ALL_KEYS:
+        P["old-works"] = orig_works(C["old"], "Old works")
 
     wa = S["whatsapp_digits"]
     P["contact"] = f'''<section class="enq">
@@ -912,7 +1181,13 @@ def gen_original():
 {cvsec}</div>'''
 
     P["subscribe"] = '<h1 class="sr">Newsletter signup</h1>' + ORIG_NEWS.replace('<section class="news"', '<section class="news" style="margin-top:clamp(40px,8vw,80px)"')
-    for w in C["works"]:
+    if "events" in ALL_KEYS:
+        P["events"] = events_body("o")
+    if "shop" in ALL_KEYS:
+        P["shop"] = shop_body("o")
+    if "faq" in ALL_KEYS:
+        P["faq"] = faq_body("o")
+    for w in C["works"] + C["old"]:
         P["work-" + w["slug"]] = work_page_body(w, "img")
     for p in EXTRA:
         pic = str(p.get("image") or "").lstrip("/")
@@ -933,6 +1208,8 @@ GEN = {"original": gen_original, "gallery": gen_gallery, "salon": gen_salon}
 wrapped_index = ""
 count = 0
 for lkey, label, folder, blurb, default in LAYOUTS:
+    if folder and not PICKER:          # the real site is one layout only; the others are built just for the preview
+        continue
     PFX = "../" if folder else ""
     outdir = os.path.join(SITE, folder) if folder else SITE
     os.makedirs(outdir, exist_ok=True)
@@ -941,13 +1218,14 @@ for lkey, label, folder, blurb, default in LAYOUTS:
         open(os.path.join(outdir, key + ".html"), "w", encoding="utf-8").write(
             page_shell(lkey, key, title, cls, body, header, footer, fonts, extra=extra))
         count += 1
-        if lkey == "gallery" and key == "index":
+        if lkey == ROOT_LAYOUT and key == "index":
             wrapped_index = page_shell(lkey, key, title, cls, body, header, footer, fonts, wrapped=True, extra=extra)
     css = {"original": "original.css", "gallery": "style.css", "salon": "salon.css"}[lkey]
     js = {"original": "original.js", "gallery": "gallery.js", "salon": "salon.js"}[lkey]
     css_text = open(os.path.join(SRC, css), encoding="utf-8").read()
     if lkey == "salon":      # Salon = the shared base stylesheet + its own layer on top
         css_text = open(os.path.join(SRC, "style.css"), encoding="utf-8").read() + "\n" + css_text
+    css_text += "\n" + open(os.path.join(SRC, "features.css"), encoding="utf-8").read()
     open(os.path.join(outdir, "style.css"), "w", encoding="utf-8").write(css_text)
     shutil.copy(os.path.join(SRC, js), os.path.join(outdir, js))
 PFX = ""
@@ -955,8 +1233,13 @@ PFX = ""
 SEO["404"] = dict(title=f"Page not found | {NAME}", desc="This page does not exist.", image=None, type="website", ld=[])
 PFX = ""
 nf_body = f'''<section class="nf"><h1>Page not found</h1><p>That address does not exist or has moved.</p><p><a class="btn" href="index.html">Back to home</a> <a class="link" href="works.html">See the works</a></p></section>'''
+_HF = {"original": (original_header, original_footer, FONTS_OLD), "gallery": (gallery_header, gallery_footer, FONTS_NEW), "salon": (salon_header, salon_footer, FONTS_SALON)}[ROOT_LAYOUT]
 open(os.path.join(SITE, "404.html"), "w", encoding="utf-8").write(
-    page_shell("gallery", "404", SEO["404"]["title"], "", nf_body, gallery_header("404"), gallery_footer(), FONTS_NEW).replace("<head>", '<head><base href="/">', 1))
+    page_shell(ROOT_LAYOUT, "404", SEO["404"]["title"], "", nf_body, _HF[0]("404"), _HF[1](), _HF[2]).replace("<head>", '<head><base href="/">', 1))
+if DUMMY and SHOP:        # the list of test orders placed in this browser
+    SEO["demo-orders"] = dict(title=f"Test orders | {NAME}", desc="Test orders (demo).", image=None, type="website", ld=[])
+    open(os.path.join(SITE, "demo-orders.html"), "w", encoding="utf-8").write(
+        page_shell(ROOT_LAYOUT, "demo-orders", SEO["demo-orders"]["title"], "", orders_body(""), _HF[0]("demo-orders"), _HF[1](), _HF[2]))
 sm = ['<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">']
 for key in ALL_KEYS:
     im = SEO[key].get("image")
@@ -967,6 +1250,8 @@ open(os.path.join(SITE, "sitemap.xml"), "w", encoding="utf-8").write("\n".join(s
 open(os.path.join(SITE, "robots.txt"), "w").write(f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}/sitemap.xml\n")
 open(os.path.join(SITE, "_headers"), "w").write("/img/*\n  Cache-Control: public, max-age=31536000, immutable\n/*.css\n  Cache-Control: public, max-age=3600\n/*.js\n  Cache-Control: public, max-age=3600\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
 for f in ("common.js", "picker.css"):
+    if f == "picker.css" and not PICKER:
+        continue
     shutil.copy(os.path.join(SRC, f), SITE)
 
 # images: with Pillow every photo is already written as small WebP files; otherwise copy the originals
@@ -981,4 +1266,4 @@ if PUB:                                   # copy for the preview tool: same file
     shutil.copytree(SITE, PUB)
     open(os.path.join(PUB, "index.html"), "w", encoding="utf-8").write(wrapped_index)
 
-print("built", count, "pages in 3 layouts;", "images optimised" if Image is not None else "Pillow not installed: originals used")
+print("built", count, "pages in", "3 layouts" if PICKER else ROOT_LAYOUT + " layout only", ";", "images optimised" if Image is not None else "Pillow not installed: originals used")
