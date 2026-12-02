@@ -37,6 +37,7 @@ NAME = S["name"]
 ST = {"layout": "gallery", "theme": "", "show_picker": True, "shop_mode": "dummy", "hero_effect": "fade", "show_events": True,
       "show_shop": True, "show_faq": True, "show_old": True, "shipping_fee": 0, "footer_note": ""}
 ST.update(load_optional("settings.json", {}))
+DEPTH = ST.get("depth_3d", True) not in (False, "false", "off")
 e = html.escape
 SITE_URL = (os.environ.get("SITE_URL") or S.get("site_url") or "https://www.example.com").rstrip("/")   # the real web address, set in data/contact.json
 CLEAN = os.environ.get("CLEAN_URLS") == "1"     # production build for Cloudflare Pages: links without ".html"
@@ -385,6 +386,10 @@ def lightbox(lst=None):
 
 KIT = f' data-kit="{e(S["kit_form_url"])}"' if S.get("kit_form_url") else ""
 W3F = f' data-w3f="{e(S["web3forms_key"])}"' if S.get("web3forms_key") else ""
+W3FE = S.get("web3forms_key_enquiries") or S.get("web3forms_key") or ""
+if W3FE and W3F:
+    W3F += f' data-w3f-enq="{e(W3FE)}"'
+TOPIC_OPTS = '<option value="">Choose one</option><option value="Commission or custom work">Commission or custom work</option><option value="Buying a work">Buying a work</option><option value="Comment or feedback">Comment or feedback</option><option value="Complaint">Complaint</option>'
 
 
 def page_shell(L, key, title, cls, body, header, footer, fonts, wrapped=False, extra=""):
@@ -565,7 +570,9 @@ def work_page_body(w, kind):
     if w["status"] == "sold":
         buy = '<p class="wp-note">This work has been sold. Ask about a similar piece or a commission.</p><a class="buy" id="wp-buy" href="#">Ask about a similar piece</a>'
     elif w["buy_url"]:
-        buy = f'<a class="buy" id="wp-buy" data-link="1" href="{e(w["buy_url"])}" target="_blank" rel="noopener">Buy this work</a>'
+        buy = f'<a class="buy" id="wp-buy" data-link="1" href="{e(w["buy_url"])}" target="_blank" rel="noopener">Pay now</a>'
+    elif not DUMMY and not DEMO_API and S.get("whatsapp_digits"):
+        buy = f'<a class="buy" id="wp-buy" data-link="1" href="{e(wa_link("Hello " + NAME + ", I would like to order " + chr(8220) + w["title"] + chr(8221) + (" (" + w["price"] + ")" if w["price"] else "") + "."))}" target="_blank" rel="noopener">Order on WhatsApp</a>'
     else:
         lab = "Buy this work" if (w["price"] and (DUMMY or DEMO_API)) else ("Request to buy" if w["price"] else "Enquire about this work")
         buy = f'<a class="buy" id="wp-buy" href="#">{lab}</a>'
@@ -599,8 +606,10 @@ def gallery_header(page):
     links = [("index", "Home"), ("artist", "Artist"), ("works", "Works"), ("contact", "Contact"), ("cv", "CV")]
     links += MENU_LINKS + [("subscribe", "Subscribe")]
     ml = "".join(f'<a href="{k}.html"{cur(page, k)}><span>{e(t)}</span></a>' for k, t in links)
+    gn = "".join(f'<a href="{k}.html"{cur(page, k)}>{e(t)}</a>' for k, t in links)
     return f'''<header class="hdr">
   <a class="brand" href="index.html" aria-label="{e(NAME)}, home"><img class="logo" src="{U("img/logo.png")}" width="30" height="30" alt=""><span>{e(NAME)}</span></a>
+  <nav class="gnav" aria-label="Main">{gn}</nav>
   <button class="mbtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i><i></i></button>
 </header>
 <div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="Menu">
@@ -691,6 +700,7 @@ def gallery_pages():
         <div class="fld"><label for="c-last">Last name</label><input id="c-last" name="last" autocomplete="family-name" required></div>
       </div>
       <div class="fld"><label for="c-email">Email</label><input id="c-email" name="email" type="email" autocomplete="email" required></div>
+      <div class="fld"><label for="c-topic">What is this about?</label><select id="c-topic" name="topic" required>{TOPIC_OPTS}</select></div>
       <div class="fld"><label for="c-msg">Message</label><textarea id="c-msg" name="message" rows="5" required></textarea></div>
       <button class="btn" type="submit">Send message</button>
     </form>
@@ -869,20 +879,28 @@ def shop_body(kind):
         sel = ""
         if opts:
             sel = f'<label class="po">{e(str(pr.get("options_label") or "Size"))}<select name="option">' + "".join(f"<option>{e(o)}</option>" for o in opts) + "</select></label>"
-        if DUMMY:
+        gone = str(pr.get("status") or "").lower() == "sold" or stock == 0
+        lab = e(str(pr.get("button_text") or "").strip() or "Pay now")
+        if gone:
+            btn = '<span class="btn off" aria-disabled="true">Sold out</span>'
+        elif DUMMY:
             btn = '<button class="btn" type="button" data-add>Add to cart</button>'
         elif buy:
-            btn = f'<a class="btn" href="{e(buy)}" target="_blank" rel="noopener">Buy now</a>'
+            btn = f'<a class="btn" href="{e(buy)}" target="_blank" rel="noopener">{lab}</a>'
+        elif S.get("whatsapp_digits"):
+            btn = f'<a class="btn" href="{e(wa_link("Hello " + NAME + ", I would like to order " + title + (" (" + data["price"] + ")" if data["price"] else "") + "."))}" target="_blank" rel="noopener">Order on WhatsApp</a>'
         else:
             btn = '<button class="btn" type="button" data-req>Buy now</button>'
         left = f'<p class="stk" data-stock>{"Only " + str(stock) + " in stock" if stock is not None and stock <= 5 else ""}</p>'
         fig = f'<div class="prod-pic">{ph(pic, title, "(min-width:900px) 28vw, 90vw")}</div>' if pic else ""
-        cards += (f'<article class="prod" data-p="{attr_json(data)}" data-dir="{DIRS[i % 4]}">{fig}<div class="prod-t"><h2>{e(title)}</h2>'
+        cards += (f'<article class="prod{" sold" if gone else ""}" data-p="{attr_json(data)}" data-dir="{DIRS[i % 4]}">{fig}<div class="prod-t"><h2>{e(title)}</h2>'
                   f'<p class="prod-pr">{e(data["price"])}</p>{md(pr.get("description"))}{sel}{left}{btn}</div></article>\n')
+    pu = str(ST.get("prints_url") or "").strip()
+    prints = f'<p class="fx-prints"><a class="btn" href="{e(pu)}" target="_blank" rel="noopener">{e(str(ST.get("prints_label") or "Shop prints on Printify"))}</a></p>' if pu.lower().startswith("https://") else ""
     note = '<p class="fx-sub test">Test shop: nothing here charges real money. Orders are saved in this browser only.</p>' if DUMMY else ""
     return f'''<section class="fx shopx">
   <h1{split(kind)}>Shop</h1>
-  <p class="fx-sub">Prints and more. Each order is packed by hand.</p>{note}
+  <p class="fx-sub">Prints and more. Each order is packed by hand.</p>{note}{prints}
   <div class="pgrid">
 {cards}  </div>
 </section>'''
@@ -933,7 +951,7 @@ def popup_html():
 
 
 def cfg_json():
-    cfg = {"mode": "dummy" if DUMMY else "live", "fee": float(ST.get("shipping_fee") or 0), "w3f": S.get("web3forms_key", ""), "name": NAME, "orders": cl("demo-orders.html")}
+    cfg = {"mode": "dummy" if DUMMY else "live", "fee": float(ST.get("shipping_fee") or 0), "w3f": S.get("web3forms_key", ""), "w3fe": W3FE, "name": NAME, "wa": S.get("whatsapp_digits", ""), "orders": cl("demo-orders.html")}
     if DUMMY:
         cfg["coupons"] = [c for c in load_optional("coupons.json", []) if str(c.get("code") or "").strip() and c.get("active", True)]
     return '<script type="application/json" id="shop-cfg">' + json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/") + "</script>"
@@ -1158,6 +1176,7 @@ def gen_original():
       <div><label for="c-last">Last Name<span class="req">(required)</span></label><input id="c-last" name="last" autocomplete="family-name" required></div>
     </div>
     <div class="fld"><label for="c-email">Email<span class="req">(required)</span></label><input id="c-email" name="email" type="email" autocomplete="email" required></div>
+    <div class="fld"><label for="c-topic">What is this about?<span class="req">(required)</span></label><select id="c-topic" name="topic" required>{TOPIC_OPTS}</select></div>
     <div class="fld"><label for="c-msg">Message<span class="req">(required)</span></label><textarea id="c-msg" name="message" required></textarea></div>
     <button class="btn" type="submit">Submit</button>
   </form>
@@ -1226,6 +1245,8 @@ for lkey, label, folder, blurb, default in LAYOUTS:
     if lkey == "salon":      # Salon = the shared base stylesheet + its own layer on top
         css_text = open(os.path.join(SRC, "style.css"), encoding="utf-8").read() + "\n" + css_text
     css_text += "\n" + open(os.path.join(SRC, "features.css"), encoding="utf-8").read()
+    if DEPTH:
+        css_text += "\n" + open(os.path.join(SRC, "depth.css"), encoding="utf-8").read()
     open(os.path.join(outdir, "style.css"), "w", encoding="utf-8").write(css_text)
     shutil.copy(os.path.join(SRC, js), os.path.join(outdir, js))
 PFX = ""
@@ -1252,7 +1273,10 @@ open(os.path.join(SITE, "_headers"), "w").write("/img/*\n  Cache-Control: public
 for f in ("common.js", "picker.css"):
     if f == "picker.css" and not PICKER:
         continue
-    shutil.copy(os.path.join(SRC, f), SITE)
+    if f == "common.js" and DEPTH:
+        open(os.path.join(SITE, f), "w", encoding="utf-8").write(open(os.path.join(SRC, f), encoding="utf-8").read() + "\n" + open(os.path.join(SRC, "depth.js"), encoding="utf-8").read())
+    else:
+        shutil.copy(os.path.join(SRC, f), SITE)
 
 # images: with Pillow every photo is already written as small WebP files; otherwise copy the originals
 os.makedirs(os.path.join(SITE, "img"), exist_ok=True)

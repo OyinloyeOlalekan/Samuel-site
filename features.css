@@ -126,3 +126,16 @@ body.lb-open .cartbtn,body.menu-open .cartbtn{display:none}
 .hero[data-fx="fade"] .hs.out{opacity:0;z-index:1}
 .hero[data-fx="fade"] .hs img{clip-path:none!important}
 .hero[data-fx="fade"] .hs .g{display:none}
+
+.btn.off{opacity:.5;pointer-events:none;cursor:default;text-decoration:line-through}.prod.sold .prod-pic{opacity:.6}.fx-prints{margin:0 0 clamp(18px,3vw,30px)}
+
+/* top menu: solid once you scroll, and real links on wide screens (gallery layout) */
+.hdr{transition:background-color .3s,box-shadow .3s,backdrop-filter .3s}
+.hdr.solid{background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 1px 0 color-mix(in srgb,var(--fg) 14%,transparent)}
+.gnav{display:none}
+@media (min-width:1100px){
+  .hdr .gnav{display:flex;align-items:center;gap:clamp(14px,2vw,32px);margin-left:auto;font:400 .95rem/1 var(--sans,system-ui,sans-serif)}
+  .hdr .gnav a{text-decoration:none;padding:8px 0;border-bottom:1px solid transparent;opacity:.85;transition:opacity .2s,border-color .2s;white-space:nowrap}
+  .hdr .gnav a:hover,.hdr .gnav a[aria-current]{opacity:1;border-color:currentColor}
+  .hdr .mbtn{display:none}
+}

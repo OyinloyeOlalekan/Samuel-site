@@ -8,6 +8,7 @@
   /* DEMO MODE: only set when the local demo server (demo_server.py) built the site. Forms and the checkout then talk to /api. */
   var pg = $(".page"), DEMO = pg ? (pg.getAttribute("data-demo") || "") : "";
   var FX = {}, CFG = {};
+function waHref(w) { return "https://wa.me/" + CFG.wa + "?text=" + encodeURIComponent("Hello " + (CFG.name || "") + ", I would like to order \u201c" + w.title + "\u201d" + (w.price ? " (" + w.price + ")" : "") + "."); }
   try { CFG = JSON.parse(document.getElementById("shop-cfg").textContent); } catch (e) {}
   function postJSON(path, data) {
     return fetch(DEMO + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).then(function (r) { return r.json(); });
@@ -68,7 +69,8 @@
     function buyEl(w, host) {
       var a = document.createElement("a"); a.className = "buy";
       if (DEMO && w.price) { a.href = "#"; a.textContent = "Buy this work"; a.addEventListener("click", function (ev) { ev.preventDefault(); checkout(w); }); }
-      else if (w.buy_url) { a.href = w.buy_url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Buy this work"; }
+      else if (w.buy_url) { a.href = w.buy_url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Pay now"; }
+      else if (CFG.mode !== "dummy" && CFG.wa) { a.href = waHref(w); a.target = "_blank"; a.rel = "noopener"; a.textContent = "Order on WhatsApp"; }
       else {
         a.href = "#"; a.textContent = (CFG.mode === "dummy" && w.price) ? "Buy this work" : (w.price ? "Request to buy" : "Enquire about this work");
         a.addEventListener("click", function (ev) { ev.preventDefault(); FX.buy(w); });
@@ -146,8 +148,11 @@
         return;
       }
       if (!key) { msg.textContent = "Thank you. This is a demo form: connect it to your email service to receive messages."; f.reset(); return; }
-      var data = {}; $$("input,textarea", f).forEach(function (x) { if (x.name) data[x.name] = x.value; });
-      data.access_key = key; data.subject = f.getAttribute("data-subject") || "New message from the website";
+      var data = {}; $$("input,textarea,select", f).forEach(function (x) { if (x.name) data[x.name] = x.value; });
+      var topic = data.topic || "", enq = f.getAttribute("data-w3f-enq");
+      if (data.first) data.name = (data.first + " " + (data.last || "")).trim();
+      if (enq && /commission|buying/i.test(topic)) key = enq;
+      data.access_key = key; data.subject = (topic ? "[" + topic + "] " : "") + (f.getAttribute("data-subject") || "New message from the website") + (data.name ? " from " + data.name : "");
       var btn = $("button[type=submit]", f); if (btn) btn.disabled = true; msg.textContent = "Sending...";
       fetch("https://api.web3forms.com/submit", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data) })
         .then(function (r) { return r.json(); })
@@ -341,8 +346,8 @@
         var msg = "Work: " + w.title + (w.price ? " (" + w.price + ")" : "") + (mode === "similar" ? " [asking about a similar piece]" : "") + "\nName: " + nm.value + "\nEmail: " + em.value + "\nPhone: " + ph.value + "\nAddress: " + ad.value + "\n\n" + ta.value;
         go.disabled = true; err.textContent = "Sending...";
         function done(okk) { if (okk) { b.innerHTML = ""; b.appendChild(el("h2", "", "Thank you")); b.appendChild(el("p", "", "Your request was sent. " + (CFG.name || "The artist") + " will reply by email.")); var c = el("button", "btn", "Close"); c.type = "button"; c.addEventListener("click", d.close); b.appendChild(c); } else { err.textContent = "Sorry, that did not send. Please try again or use the contact page."; go.disabled = false; } }
-        if (CFG.w3f) {
-          fetch("https://api.web3forms.com/submit", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ access_key: CFG.w3f, subject: "Request to buy: " + w.title, name: nm.value, email: em.value, message: msg }) })
+        if (CFG.w3fe || CFG.w3f) {
+          fetch("https://api.web3forms.com/submit", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ access_key: CFG.w3fe || CFG.w3f, subject: "Request to buy: " + w.title, name: nm.value, email: em.value, message: msg }) })
             .then(function (r) { return r.json(); }).then(function (j) { done(j && j.success); }).catch(function () { done(false); });
         } else setTimeout(function () { done(true); }, 500);
       });
@@ -390,7 +395,8 @@
       if (CFG.mode === "dummy" && pr) {
         if (FX.gone(w)) { alert_("This work has been sold (test purchase)."); return; }
         if (FX.add({ id: w.slug, title: w.title, n: pr.n, sym: pr.sym, img: w.thumb || w.image, max: w.qty === null || w.qty === undefined ? 1 : w.qty })) openCart();
-      } else ask(w);
+      } else if (CFG.mode !== "dummy" && CFG.wa) { window.open(waHref(w), "_blank", "noopener"); }
+      else ask(w);
     };
     function openCart() {
       var d = dialog(false), b = d.box, cartBox = el("div");
@@ -597,4 +603,10 @@
     document.addEventListener("click", function (e) { if (!box.contains(e.target)) setOpen(false); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") setOpen(false); });
   })();
+})();
+
+(function () {
+  var h = document.querySelector(".hdr"); if (!h) return;
+  function f() { h.classList.toggle("solid", (window.scrollY || document.documentElement.scrollTop) > 40); }
+  addEventListener("scroll", f, { passive: true }); f();
 })();

@@ -1,0 +1,33 @@
+/* 3D depth layer. Switched on or off with "depth_3d" in data/settings.json. Everything is scoped to html.d3. */
+html.d3 .work .ph,html.d3 .sc .ph,html.d3 .wc .ph,html.d3 .prod-pic .ph,html.d3 .ev-pic{
+  --fr:clamp(4px,.65vw,8px);
+  box-shadow:0 0 0 var(--fr) #1b130c,0 0 0 calc(var(--fr) + 1px) rgba(214,178,112,.55),0 26px 38px -14px rgba(0,0,0,.6),0 6px 10px rgba(0,0,0,.28);
+  transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateZ(0);
+  transition:transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s;will-change:transform}
+html.d3 .work,html.d3 .sc,html.d3 .wc,html.d3 .prod{padding:6px}
+html.d3 .tilting .ph,html.d3 .tilting.ev-pic{transition:transform .08s linear}
+html.d3 .work:hover .ph,html.d3 .sc:hover .ph,html.d3 .wc:hover .ph{box-shadow:0 0 0 var(--fr) #1b130c,0 0 0 calc(var(--fr) + 1px) rgba(214,178,112,.8),0 40px 56px -16px rgba(0,0,0,.7),0 8px 14px rgba(0,0,0,.3)}
+html.d3 .gl{position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .3s;
+  background:radial-gradient(circle at var(--gx,50%) var(--gy,30%),rgba(255,255,255,.28),rgba(255,255,255,0) 55%);mix-blend-mode:soft-light}
+html.d3 .tilting .gl{opacity:1}
+
+/* the home picture: floats in 3D and flips from one work to the next */
+html.d3 .hart{perspective:1400px}
+html.d3 .hframe{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .4s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d;
+  box-shadow:0 0 0 clamp(6px,1vw,12px) #1b130c,0 0 0 calc(clamp(6px,1vw,12px) + 1px) rgba(214,178,112,.6),0 60px 90px -36px rgba(0,0,0,.75)}
+html.d3 .hframe.tilting{transition:transform .08s linear}
+html.d3 .hero[data-fx="fade"] .hs{transform:perspective(1100px) rotateY(16deg) scale(.96);transition:opacity 1.2s ease,transform 1.5s cubic-bezier(.2,.7,.2,1)}
+html.d3 .hero[data-fx="fade"] .hs.on{transform:none}
+html.d3 .hero[data-fx="fade"] .hs.out{transform:perspective(1100px) rotateY(-16deg) scale(.96)}
+
+/* the "latest works" strip becomes a coverflow */
+html.d3 .strip{perspective:1200px}
+html.d3 .strip .sc{transform:rotateY(var(--cf,0deg)) scale(var(--cs,1));transition:transform .18s linear;transform-origin:50% 60%}
+
+/* a soft light on the wall behind everything */
+html.d3 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse 70% 50% at 50% 0%,rgba(255,236,200,.10),rgba(255,236,200,0) 70%)}
+@media (prefers-reduced-motion:reduce){
+  html.d3 .work .ph,html.d3 .sc .ph,html.d3 .wc .ph,html.d3 .prod-pic .ph,html.d3 .ev-pic,html.d3 .hframe,html.d3 .strip .sc,
+  html.d3 .hero[data-fx="fade"] .hs,html.d3 .hero[data-fx="fade"] .hs.out{transform:none!important}
+}
