@@ -1,6 +1,7 @@
 {
-  "layout": "gallery",
-  "theme": "",
+  "layout": "salon",
+  "theme": "sage",
+  "depth_3d": false,
   "show_picker": true,
   "shop_mode": "dummy",
   "hero_effect": "fade",
